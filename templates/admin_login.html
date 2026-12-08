@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin Login | Campus Lost & Found{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-5">
+            <div class="form-card shadow-sm">
+                <div class="text-center mb-4">
+                    <span class="brand-badge mx-auto mb-3 d-inline-flex align-items-center justify-content-center" style="width: 52px; height: 52px; font-size: 1.4rem; background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff; border-radius: 12px;">
+                        <i class="bi bi-shield-lock-fill"></i>
+                    </span>
+                    <h3 class="fw-bold text-dark mb-1">Administrator Sign In</h3>
+                    <p class="small text-muted mb-0">
+                        Sign in with your Proctor / Admin credentials to manage campus lost &amp; found listings.
+                    </p>
+                </div>
+
+                <form action="{{ url_for('admin_login') }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ next_url or '' }}">
+
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Administrator Username</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white text-muted"><i class="bi bi-person"></i></span>
+                            <input type="text" class="form-control" id="username" name="username" required autofocus autocomplete="username" value="{{ username or '' }}" placeholder="Enter admin username">
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="password" class="form-label">Password</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white text-muted"><i class="bi bi-key"></i></span>
+                            <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password" placeholder="Enter admin password">
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary-custom py-2">
+                            <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to Dashboard
+                        </button>
+                        <a href="{{ url_for('home') }}" class="btn btn-outline-secondary rounded-pill py-2">
+                            Back to Home
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

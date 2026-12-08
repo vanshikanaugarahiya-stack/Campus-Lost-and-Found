@@ -1,0 +1,187 @@
+{% extends 'base.html' %}
+
+{% block title %}Report Found Item | Campus Lost & Found{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Breadcrumb & Header -->
+    <div class="mb-4">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb small mb-1">
+                <li class="breadcrumb-item"><a href="{{ url_for('home') }}" class="text-decoration-none">Home</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('found_items') }}" class="text-decoration-none">Found Items</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Report Found</li>
+            </ol>
+        </nav>
+        <h2 class="fw-bold text-dark mb-1">
+            <i class="bi bi-hand-thumbs-up-fill text-success me-2"></i> Report a Found Item
+        </h2>
+        <p class="text-muted mb-0">
+            Thank you for being an honest member of our campus community. Enter the item details below to help reunite it with its rightful owner.
+        </p>
+    </div>
+
+    <div class="row g-4">
+        <!-- Main Form Column -->
+        <div class="col-lg-8">
+            <div class="form-card">
+                <form action="{{ url_for('report_found') }}" method="POST" enctype="multipart/form-data" novalidate>
+                    <div class="row g-3">
+                        <!-- Item Title -->
+                        <div class="col-12">
+                            <label for="title" class="form-label">
+                                Item Name / What Was Found <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="title" name="title" required value="{{ form_data.get('title', '') }}" placeholder="e.g. Black Boat Wireless Earbuds, Blue Spiral Notebook">
+                            <div class="form-text">Keep the title general so the claimant must verify secret details.</div>
+                        </div>
+
+                        <!-- Category -->
+                        <div class="col-md-6">
+                            <label for="category" class="form-label">
+                                Category <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select" id="category" name="category" required>
+                                <option value="" disabled {% if not form_data.get('category') %}selected{% endif %}>Select category...</option>
+                                {% for cat in all_categories %}
+                                    <option value="{{ cat }}" {% if form_data.get('category') == cat %}selected{% endif %}>{{ cat }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Date Found -->
+                        <div class="col-md-6">
+                            <label for="date_event" class="form-label">
+                                Date Found <span class="text-danger">*</span>
+                            </label>
+                            <input type="date" class="form-control" id="date_event" name="date_event" required value="{{ form_data.get('date_event', '') }}">
+                        </div>
+
+                        <!-- Campus Location Found -->
+                        <div class="col-12">
+                            <label for="location" class="form-label">
+                                Campus Location Where Found <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="location" name="location" required value="{{ form_data.get('location', '') }}" placeholder="e.g. Auditorium 2nd Row / Cafeteria Bench / Basketball Court">
+                            <div class="form-text">Where on campus did you pick up the item?</div>
+                        </div>
+
+                        <!-- Detailed Description -->
+                        <div class="col-12">
+                            <label for="description" class="form-label">
+                                Item Description <span class="text-danger">*</span>
+                            </label>
+                            <textarea class="form-control" id="description" name="description" rows="3" required placeholder="General description (e.g. color, condition, brand). Avoid mentioning secret features you want the owner to prove.">{{ form_data.get('description', '') }}</textarea>
+                        </div>
+
+                        <!-- Current Custody / Whereabouts -->
+                        <div class="col-12">
+                            <label for="item_custody" class="form-label">
+                                Current Location / Custody of the Item <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="item_custody" name="item_custody" required value="{{ form_data.get('item_custody', '') }}" placeholder="e.g. Kept with Finder / Deposited at Main Gate Security / Left at Library Desk">
+                            <div class="form-text">Let the owner know where they can safely collect the item.</div>
+                        </div>
+
+                        <!-- Verification Question -->
+                        <div class="col-12">
+                            <label for="verification_question" class="form-label">
+                                Ownership Verification Question (Optional but Recommended)
+                            </label>
+                            <input type="text" class="form-control" id="verification_question" name="verification_question" value="{{ form_data.get('verification_question', '') }}" placeholder="e.g. What is the lock screen wallpaper? / What name is inside the notebook?">
+                            <div class="form-text">A secret question the legitimate owner should know to prove ownership before handover.</div>
+                        </div>
+
+                        <!-- Image Upload -->
+                        <div class="col-12">
+                            <label for="itemImageInput" class="form-label">
+                                Upload Photo of Found Item (Optional)
+                            </label>
+                            <input class="form-control" type="file" id="itemImageInput" name="image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                            <div class="form-text">Allowed formats: JPG, JPEG, PNG, WEBP (Max 5MB).</div>
+
+                            <!-- Live Image Preview -->
+                            <div class="image-preview-container position-relative mt-2" id="imagePreviewContainer" style="display: none;">
+                                <img id="imagePreview" src="#" alt="Selected Image Preview">
+                            </div>
+                        </div>
+
+                        <div class="col-12 mt-4 pt-3 border-top">
+                            <h5 class="fw-bold text-dark mb-3">
+                                <i class="bi bi-person-lines-fill text-primary me-2"></i> Finder's Contact Information
+                            </h5>
+                        </div>
+
+                        <!-- Contact Name -->
+                        <div class="col-md-6">
+                            <label for="contact_name" class="form-label">
+                                Your Full Name <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="contact_name" name="contact_name" required value="{{ form_data.get('contact_name', '') }}" placeholder="e.g. Sneha Rao (or Security Staff Name)">
+                        </div>
+
+                        <!-- College Email -->
+                        <div class="col-md-6">
+                            <label for="contact_email" class="form-label">
+                                Email Address <span class="text-danger">*</span>
+                            </label>
+                            <input type="email" class="form-control" id="contact_email" name="contact_email" required value="{{ form_data.get('contact_email', '') }}" placeholder="e.g. sneha.rao@college.edu">
+                        </div>
+
+                        <!-- Contact Phone -->
+                        <div class="col-md-6">
+                            <label for="contact_phone" class="form-label">
+                                Phone Number / Mobile
+                            </label>
+                            <input type="tel" class="form-control" id="contact_phone" name="contact_phone" value="{{ form_data.get('contact_phone', '') }}" placeholder="e.g. +91 98444 55667">
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="col-12 mt-4 d-flex flex-column flex-sm-row gap-2">
+                            <button type="submit" class="btn btn-success-custom px-4 py-2 text-white">
+                                <i class="bi bi-send-fill me-1"></i> Submit Found Report
+                            </button>
+                            <a href="{{ url_for('found_items') }}" class="btn btn-outline-secondary px-4 py-2 text-center">
+                                Cancel
+                            </a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Helpful Side Column -->
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
+                <h5 class="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
+                    <i class="bi bi-shield-check text-success"></i> Safe Handover Protocol
+                </h5>
+                <ul class="list-unstyled small text-muted d-flex flex-column gap-3 mb-0">
+                    <li class="d-flex align-items-start gap-2">
+                        <i class="bi bi-check-circle-fill text-success mt-1 flex-shrink-0"></i>
+                        <span><strong>Ask for proof of ownership:</strong> Ask claimant for serial numbers, passwords, lock screen wallpaper, or student ID card.</span>
+                    </li>
+                    <li class="d-flex align-items-start gap-2">
+                        <i class="bi bi-check-circle-fill text-success mt-1 flex-shrink-0"></i>
+                        <span><strong>Meet in public campus areas:</strong> Always arrange handovers in public places like the Library lobby or Proctor's office.</span>
+                    </li>
+                    <li class="d-flex align-items-start gap-2">
+                        <i class="bi bi-check-circle-fill text-success mt-1 flex-shrink-0"></i>
+                        <span><strong>Hand over to Security:</strong> If you don't wish to hold the item yourself, deposit it at the Campus Proctor's office.</span>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="card border-0 shadow-sm rounded-4 p-4 bg-light">
+                <h6 class="fw-bold text-dark mb-2">Looking for a lost item?</h6>
+                <p class="small text-muted mb-3">
+                    If you are searching for your own lost property, file a Lost Report instead.
+                </p>
+                <a href="{{ url_for('report_lost') }}" class="btn btn-outline-danger btn-sm w-100 rounded-pill">
+                    Switch to Report Lost Item
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

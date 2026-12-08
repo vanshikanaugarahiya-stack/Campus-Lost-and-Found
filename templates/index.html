@@ -1,0 +1,343 @@
+{% extends 'base.html' %}
+
+{% block title %}Lost & Found | Campus Item Recovery Portal{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero-section">
+    <div class="container position-relative">
+        <div class="row align-items-center gy-4">
+            <div class="col-lg-8 text-center text-lg-start">
+                <div class="hero-pill">
+                    <i class="bi bi-mortarboard-fill text-warning"></i>
+                    <span>Official Campus Student & Staff Utility</span>
+                </div>
+                <h1 class="hero-title">
+                    Lost Something On Campus?<br>
+                    <span class="text-info">We'll Help You Recover It.</span>
+                </h1>
+                <p class="hero-subtitle">
+                    A centralized, web-based platform for reporting, locating, and claiming misplaced items across lecture halls, labs, libraries, cafeterias, and hostels.
+                </p>
+
+                <!-- Action CTA Buttons -->
+                <div class="d-grid d-sm-flex flex-wrap gap-2 gap-md-3 justify-content-center justify-content-lg-start">
+                    <a href="{{ url_for('report_lost') }}" class="btn btn-danger btn-lg px-4 py-2 py-md-3 rounded-pill fw-semibold shadow">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i> Report Lost Item
+                    </a>
+                    <a href="{{ url_for('report_found') }}" class="btn btn-success btn-lg px-4 py-2 py-md-3 rounded-pill fw-semibold shadow">
+                        <i class="bi bi-check-circle-fill me-2"></i> Report Found Item
+                    </a>
+                    <a href="{{ url_for('lost_items') }}" class="btn btn-outline-light btn-lg px-4 py-2 py-md-3 rounded-pill fw-semibold">
+                        <i class="bi bi-grid-fill me-2"></i> Browse Directory
+                    </a>
+                </div>
+            </div>
+
+            <!-- Hero Illustration/Graphic Card -->
+            <div class="col-lg-4 d-none d-lg-block">
+                <div class="card border-0 bg-white bg-opacity-10 backdrop-blur rounded-4 p-4 text-white shadow-lg">
+                    <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
+                        <i class="bi bi-lightning-charge-fill text-warning"></i> Quick Campus Notice
+                    </h5>
+                    <p class="small text-light mb-3">
+                        Always check with the Proctor's office or Central Library Security Desk if you have lost valuable credentials like Student IDs, laptops, or wallets.
+                    </p>
+                    <div class="d-flex align-items-center justify-content-between p-3 rounded-3 bg-white bg-opacity-10">
+                        <div>
+                            <div class="text-info small fw-bold">Active Cases</div>
+                            <div class="fs-4 fw-bold">{{ stats.lost + stats.found }} Items</div>
+                        </div>
+                        <i class="bi bi-shield-check fs-1 text-info"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Quick Search Bar Section -->
+<div class="container">
+    <div class="search-card">
+        <form action="{{ url_for('lost_items') }}" method="GET" class="row g-2 align-items-center">
+            <div class="col-lg-5 col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0 text-muted">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text" name="q" class="form-control border-start-0 ps-0" placeholder="Search item (e.g. calculator, ID card, bottle, charger)...">
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-4">
+                <select name="category" class="form-select">
+                    <option value="">All Categories</option>
+                    {% for cat in all_categories %}
+                        <option value="{{ cat }}">{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-lg-2 col-md-3">
+                <button type="submit" class="btn btn-primary-custom w-100">
+                    <i class="bi bi-search me-1"></i> Search
+                </button>
+            </div>
+            <div class="col-lg-2 col-md-12 text-center text-lg-end">
+                <a href="{{ url_for('found_items') }}" class="small text-decoration-none text-muted fw-semibold">
+                    <i class="bi bi-arrow-right-circle me-1"></i> Search Found Items
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Live Campus Statistics Counter -->
+<section class="py-5">
+    <div class="container">
+        <div class="row g-3">
+            <div class="col-6 col-lg-3">
+                <div class="stat-box">
+                    <div class="stat-number text-primary">{{ stats.total }}</div>
+                    <div class="stat-label">Total Reports</div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="stat-box">
+                    <div class="stat-number text-danger">{{ stats.lost }}</div>
+                    <div class="stat-label">Lost Items</div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="stat-box">
+                    <div class="stat-number text-success">{{ stats.found }}</div>
+                    <div class="stat-label">Found Items</div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="stat-box">
+                    <div class="stat-number text-secondary">{{ stats.resolved }}</div>
+                    <div class="stat-label">Recovered / Resolved</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- How It Works Section -->
+<section class="py-5 bg-white border-top border-bottom" id="how-it-works">
+    <div class="container">
+        <div class="text-center max-w-700 mx-auto mb-5">
+            <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill fw-semibold mb-2">
+                Simple 3-Step Process
+            </span>
+            <h2 class="fw-bold text-dark">How The Campus System Works</h2>
+            <p class="text-muted">
+                Our platform bridges the gap between students who have misplaced their belongings and honest finders across the university campus.
+            </p>
+        </div>
+
+        <div class="row g-4">
+            <!-- Step 1 -->
+            <div class="col-md-4">
+                <div class="step-card shadow-sm">
+                    <span class="step-num">01</span>
+                    <div class="step-icon-wrap">
+                        <i class="bi bi-pencil-square"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">1. Report an Item</h5>
+                    <p class="text-muted small mb-0">
+                        Post details about what you lost or found. Add campus location (e.g. Lab 2, Library), date, description, and an optional photo.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Step 2 -->
+            <div class="col-md-4">
+                <div class="step-card shadow-sm">
+                    <span class="step-num">02</span>
+                    <div class="step-icon-wrap">
+                        <i class="bi bi-funnel"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">2. Search & Match</h5>
+                    <p class="text-muted small mb-0">
+                        Browse the lost or found feeds filtered by category and campus landmarks to check if your item has already been turned in.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Step 3 -->
+            <div class="col-md-4">
+                <div class="step-card shadow-sm">
+                    <span class="step-num">03</span>
+                    <div class="step-icon-wrap">
+                        <i class="bi bi-patch-check"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2">3. Verify & Reclaim</h5>
+                    <p class="text-muted small mb-0">
+                        Answer the verification question or show student identification to the finder or security office to safely reclaim your item.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Recent Lost & Found Highlights -->
+<section class="py-5">
+    <div class="container">
+        <!-- Section Header: Lost Items -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge-lost">Missing</span>
+                <h3 class="mb-0 fw-bold text-dark fs-4">Recently Reported Lost Items</h3>
+            </div>
+            <a href="{{ url_for('lost_items') }}" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+                View All Lost <i class="bi bi-arrow-right"></i>
+            </a>
+        </div>
+
+        <div class="row g-4 mb-5">
+            {% for item in recent_lost %}
+                <div class="col-md-6 col-lg-4">
+                    <div class="card-item">
+                        <div class="card-image-wrap">
+                            {% if item.image_filename %}
+                                <img src="{{ url_for('uploaded_file', filename=item.image_filename) }}" alt="{{ item.title }}" onerror="this.onerror=null; this.src='{{ url_for('static', filename='images/placeholder.svg') }}';">
+                            {% else %}
+                                <div class="text-center">
+                                    <i class="bi bi-exclamation-circle text-danger opacity-50 item-placeholder-icon"></i>
+                                    <div class="small text-muted fw-semibold mt-1">Photo Not Available</div>
+                                </div>
+                            {% endif %}
+                            <div class="position-absolute top-0 start-0 m-2">
+                                <span class="badge-lost"><i class="bi bi-search me-1"></i> LOST</span>
+                            </div>
+                            <div class="position-absolute top-0 end-0 m-2">
+                                <span class="badge-category">{{ item.category }}</span>
+                            </div>
+                        </div>
+
+                        <div class="card-body">
+                            <h5 class="item-title" title="{{ item.title }}">{{ item.title }}</h5>
+                            <p class="item-desc">{{ item.description }}</p>
+
+                            <div class="item-meta">
+                                <div class="item-meta-row">
+                                    <i class="bi bi-geo-alt text-danger"></i>
+                                    <span class="text-truncate">{{ item.location }}</span>
+                                </div>
+                                <div class="item-meta-row">
+                                    <i class="bi bi-calendar3 text-muted"></i>
+                                    <span>Lost on: {{ item.date_event }}</span>
+                                </div>
+                            </div>
+
+                            <div class="mt-3">
+                                <a href="{{ url_for('item_detail', item_id=item.id) }}" class="btn btn-outline-primary btn-sm w-100 rounded-pill">
+                                    View Full Details <i class="bi bi-chevron-right ms-1"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <div class="col-12">
+                    <div class="alert alert-light border text-center py-4">
+                        <i class="bi bi-check2-circle fs-3 text-success d-block mb-2"></i>
+                        No active lost reports at this moment!
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+
+        <!-- Section Header: Found Items -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge-found">Turned In</span>
+                <h3 class="mb-0 fw-bold text-dark fs-4">Recently Found Items Awaiting Owner</h3>
+            </div>
+            <a href="{{ url_for('found_items') }}" class="btn btn-outline-success btn-sm rounded-pill px-3">
+                View All Found <i class="bi bi-arrow-right"></i>
+            </a>
+        </div>
+
+        <div class="row g-4">
+            {% for item in recent_found %}
+                <div class="col-md-6 col-lg-4">
+                    <div class="card-item">
+                        <div class="card-image-wrap">
+                            {% if item.image_filename %}
+                                <img src="{{ url_for('uploaded_file', filename=item.image_filename) }}" alt="{{ item.title }}" onerror="this.onerror=null; this.src='{{ url_for('static', filename='images/placeholder.svg') }}';">
+                            {% else %}
+                                <div class="text-center">
+                                    <i class="bi bi-bag-check text-success opacity-50 item-placeholder-icon"></i>
+                                    <div class="small text-muted fw-semibold mt-1">Photo Not Available</div>
+                                </div>
+                            {% endif %}
+                            <div class="position-absolute top-0 start-0 m-2">
+                                <span class="badge-found"><i class="bi bi-check2-circle me-1"></i> FOUND</span>
+                            </div>
+                            <div class="position-absolute top-0 end-0 m-2">
+                                <span class="badge-category">{{ item.category }}</span>
+                            </div>
+                        </div>
+
+                        <div class="card-body">
+                            <h5 class="item-title" title="{{ item.title }}">{{ item.title }}</h5>
+                            <p class="item-desc">{{ item.description }}</p>
+
+                            <div class="item-meta">
+                                <div class="item-meta-row">
+                                    <i class="bi bi-geo-alt text-success"></i>
+                                    <span class="text-truncate">{{ item.location }}</span>
+                                </div>
+                                <div class="item-meta-row">
+                                    <i class="bi bi-calendar3 text-muted"></i>
+                                    <span>Found on: {{ item.date_event }}</span>
+                                </div>
+                                {% if item.item_custody %}
+                                <div class="item-meta-row">
+                                    <i class="bi bi-building text-primary"></i>
+                                    <span class="text-truncate">Custody: {{ item.item_custody }}</span>
+                                </div>
+                                {% endif %}
+                            </div>
+
+                            <div class="mt-3">
+                                <a href="{{ url_for('item_detail', item_id=item.id) }}" class="btn btn-success-custom btn-sm w-100 rounded-pill text-white">
+                                    Claim This Item <i class="bi bi-chevron-right ms-1"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <div class="col-12">
+                    <div class="alert alert-light border text-center py-4">
+                        <i class="bi bi-inbox fs-3 text-muted d-block mb-2"></i>
+                        No found items registered right now.
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- Campus Safety & Guidelines Notice -->
+<section class="py-5 bg-light border-top">
+    <div class="container">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-8">
+                <h4 class="fw-bold text-dark mb-2">Campus Lost Property Best Practices</h4>
+                <p class="text-muted mb-0">
+                    If you find unattended high-value items (such as laptops, cell phones, government IDs, or wallets with cash), please deposit them immediately at the <strong>Campus Security Main Gate</strong> or the <strong>Proctor's Office (Admin Block, Room 102)</strong>.
+                </p>
+            </div>
+            <div class="col-lg-4 text-lg-end">
+                <a href="{{ url_for('report_found') }}" class="btn btn-primary-custom rounded-pill">
+                    <i class="bi bi-shield-plus me-1"></i> Deposit Found Belonging
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

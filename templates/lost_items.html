@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+
+{% block title %}Browse Lost Items | Campus Lost & Found{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Header Breadcrumb & Title -->
+    <div class="row align-items-center mb-4">
+        <div class="col-md-7">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb small mb-1">
+                    <li class="breadcrumb-item"><a href="{{ url_for('home') }}" class="text-decoration-none">Home</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Lost Items</li>
+                </ol>
+            </nav>
+            <h2 class="fw-bold text-dark mb-1">
+                <i class="bi bi-search text-danger me-2"></i> Browse Lost Items
+            </h2>
+            <p class="text-muted mb-0">
+                Explore items students or faculty members have lost on campus. Check if you have found any of these.
+            </p>
+        </div>
+        <div class="col-md-5 text-md-end mt-3 mt-md-0">
+            <a href="{{ url_for('report_lost') }}" class="btn btn-danger-custom rounded-pill">
+                <i class="bi bi-plus-circle me-1"></i> Report Lost Item
+            </a>
+        </div>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="card border-0 shadow-sm rounded-4 p-3 mb-4 bg-white">
+        <form action="{{ url_for('lost_items') }}" method="GET" class="row g-2 align-items-center">
+            <div class="col-lg-6 col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0 text-muted">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text" name="q" value="{{ search_query }}" class="form-control border-start-0 ps-0" placeholder="Search by title, description or location...">
+                </div>
+            </div>
+            <div class="col-lg-4 col-md-4">
+                <select name="category" class="form-select">
+                    <option value="">All Categories</option>
+                    {% for cat in all_categories %}
+                        <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-lg-2 col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary-custom w-100">
+                    Filter
+                </button>
+                {% if search_query or selected_category %}
+                    <a href="{{ url_for('lost_items') }}" class="btn btn-outline-secondary" title="Clear Filters">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                {% endif %}
+            </div>
+        </form>
+
+        <!-- Category Quick Pills -->
+        <div class="category-filter-bar mt-3 pt-2 border-top">
+            <span class="small text-muted align-self-center me-2 fw-semibold">Categories:</span>
+            <a href="{{ url_for('lost_items', q=search_query) }}" class="category-pill {% if not selected_category %}active{% endif %}">
+                All
+            </a>
+            {% for cat in all_categories %}
+                <a href="{{ url_for('lost_items', category=cat, q=search_query) }}" class="category-pill {% if selected_category == cat %}active{% endif %}">
+                    {{ cat }}
+                </a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Results Meta -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="small text-muted">
+            Showing <strong class="text-dark">{{ items|length }}</strong> missing item{% if items|length != 1 %}s{% endif %}
+            {% if selected_category %} in category <span class="badge bg-light text-dark border">{{ selected_category }}</span>{% endif %}
+            {% if search_query %} matching "<strong class="text-dark">{{ search_query }}</strong>"{% endif %}
+        </div>
+    </div>
+
+    <!-- Items Grid -->
+    <div class="row g-4">
+        {% for item in items %}
+            <div class="col-lg-4 col-md-6">
+                <div class="card-item">
+                    <div class="card-image-wrap">
+                        {% if item.image_filename %}
+                            <img src="{{ url_for('uploaded_file', filename=item.image_filename) }}" alt="{{ item.title }}" onerror="this.onerror=null; this.src='{{ url_for('static', filename='images/placeholder.svg') }}';">
+                        {% else %}
+                            <div class="text-center">
+                                <i class="bi bi-question-circle text-danger opacity-50 item-placeholder-icon"></i>
+                                <div class="small text-muted fw-semibold mt-1">No Image Available</div>
+                            </div>
+                        {% endif %}
+                        <div class="position-absolute top-0 start-0 m-2">
+                            <span class="badge-lost"><i class="bi bi-search me-1"></i> LOST</span>
+                        </div>
+                        <div class="position-absolute top-0 end-0 m-2">
+                            <span class="badge-category">{{ item.category }}</span>
+                        </div>
+                    </div>
+
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <h5 class="item-title mb-0" title="{{ item.title }}">{{ item.title }}</h5>
+                        </div>
+                        <p class="item-desc">{{ item.description }}</p>
+
+                        <div class="item-meta">
+                            <div class="item-meta-row">
+                                <i class="bi bi-geo-alt-fill text-danger"></i>
+                                <span class="text-truncate"><strong>Last seen:</strong> {{ item.location }}</span>
+                            </div>
+                            <div class="item-meta-row">
+                                <i class="bi bi-calendar-event text-muted"></i>
+                                <span><strong>Date lost:</strong> {{ item.date_event }}</span>
+                            </div>
+                            <div class="item-meta-row">
+                                <i class="bi bi-person text-muted"></i>
+                                <span><strong>Reported by:</strong> {{ item.contact_name }}</span>
+                            </div>
+                        </div>
+
+                        <div class="mt-3 pt-2 d-flex gap-2">
+                            <a href="{{ url_for('item_detail', item_id=item.id) }}" class="btn btn-outline-primary btn-sm w-100 rounded-pill">
+                                View Full Details
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% else %}
+            <div class="col-12">
+                <div class="card border-0 shadow-sm rounded-4 text-center py-5 bg-white">
+                    <div class="mb-3">
+                        <i class="bi bi-search text-muted" style="font-size: 3rem;"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark">No Lost Items Found</h5>
+                    <p class="text-muted small max-w-500 mx-auto mb-3">
+                        We couldn't find any missing items matching your search criteria. Try removing filters or check back later.
+                    </p>
+                    <div>
+                        <a href="{{ url_for('lost_items') }}" class="btn btn-outline-secondary btn-sm rounded-pill px-3 me-2">
+                            Reset Search
+                        </a>
+                        <a href="{{ url_for('report_lost') }}" class="btn btn-danger-custom btn-sm rounded-pill px-3">
+                            Report This Item
+                        </a>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
