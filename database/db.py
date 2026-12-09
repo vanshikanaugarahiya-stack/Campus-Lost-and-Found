@@ -21,13 +21,40 @@ def get_db_connection():
 
 
 def init_db():
-    """Initialize database tables from schema.sql and seed sample data if empty."""
+    """Initialize database tables from schema.sql, migrate columns safely, and seed sample data if empty."""
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    # Read and execute schema definition
-    with open(SCHEMA_PATH, 'r', encoding='utf-8') as f:
-        cursor.executescript(f.read())
+    # Create tables that don't exist yet (students, items)
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS students (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_students_email ON students(email)")
+
+    # Check if items table already exists before running full schema.sql
+    # (prevents creating index on student_id before ALTER TABLE adds it on legacy DBs)
+    cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='items'")
+    items_exists = cursor.fetchone() is not None
+
+    if not items_exists:
+        with open(SCHEMA_PATH, 'r', encoding='utf-8') as f:
+            cursor.executescript(f.read())
+    else:
+        # Non-destructive migration for existing databases: add student_id if missing
+        cursor.execute("PRAGMA table_info(items)")
+        existing_columns = {row['name'] for row in cursor.fetchall()}
+        if 'student_id' not in existing_columns:
+            cursor.execute("ALTER TABLE items ADD COLUMN student_id INTEGER REFERENCES students(id)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_items_student_id ON items(student_id)")
+        conn.commit()
 
     # Check if table already has data
     cursor.execute("SELECT COUNT(*) AS count FROM items")

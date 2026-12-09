@@ -81,6 +81,13 @@
                             </li>
                         </ul>
                     </li>
+                    {% if is_student %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint in ['student_dashboard', 'student_edit_report'] %}active{% endif %}" href="{{ url_for('student_dashboard') }}">
+                            <i class="bi bi-person-badge me-1"></i> My Dashboard
+                        </a>
+                    </li>
+                    {% endif %}
                     <li class="nav-item">
                         <a class="nav-link {% if request.endpoint in ['admin_dashboard', 'admin_login'] %}active{% endif %}" href="{{ url_for('admin_dashboard') }}">
                             <i class="bi bi-shield-check me-1"></i> Admin
@@ -89,16 +96,50 @@
                 </ul>
 
                 <!-- Action CTA in Navbar -->
-                <div class="d-flex flex-column flex-sm-row gap-2 mt-2 mt-lg-0">
+                <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center gap-2 mt-2 mt-lg-0">
                     <button type="button" id="pwaInstallBtn" class="btn btn-primary-custom btn-sm px-3 rounded-pill d-none" aria-label="Install Lost & Found App">
                         <i class="bi bi-download me-1"></i> Install App
                     </button>
-                    <a href="{{ url_for('report_lost') }}" class="btn btn-outline-danger btn-sm px-3 rounded-pill text-center">
-                        <i class="bi bi-megaphone me-1"></i> I Lost Something
-                    </a>
-                    <a href="{{ url_for('report_found') }}" class="btn btn-success btn-sm px-3 rounded-pill text-white text-center">
-                        <i class="bi bi-hand-thumbs-up me-1"></i> I Found Something
-                    </a>
+                    {% if is_student %}
+                        <div class="dropdown">
+                            <button class="btn btn-outline-primary btn-sm px-3 rounded-pill dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-person-circle me-1"></i> {{ student_name }}
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end border-0 shadow-sm rounded-3">
+                                <li>
+                                    <a class="dropdown-item py-2" href="{{ url_for('student_dashboard') }}">
+                                        <i class="bi bi-folder2-open text-primary me-2"></i> My Dashboard
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item py-2" href="{{ url_for('report_lost') }}">
+                                        <i class="bi bi-exclamation-triangle text-danger me-2"></i> Report Lost Item
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item py-2" href="{{ url_for('report_found') }}">
+                                        <i class="bi bi-check-circle text-success me-2"></i> Report Found Item
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <form action="{{ url_for('student_logout') }}" method="POST" class="px-2">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="dropdown-item text-danger rounded-2 py-2">
+                                            <i class="bi bi-box-arrow-right me-2"></i> Logout
+                                        </button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </div>
+                    {% else %}
+                        <a href="{{ url_for('student_login') }}" class="btn btn-outline-primary btn-sm px-3 rounded-pill text-center">
+                            <i class="bi bi-box-arrow-in-right me-1"></i> Student Login
+                        </a>
+                        <a href="{{ url_for('student_signup') }}" class="btn btn-primary-custom btn-sm px-3 rounded-pill text-center">
+                            <i class="bi bi-person-plus me-1"></i> Sign Up
+                        </a>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -149,6 +190,11 @@
                         <li><a href="{{ url_for('home') }}"><i class="bi bi-chevron-right me-1"></i> Home</a></li>
                         <li><a href="{{ url_for('lost_items') }}"><i class="bi bi-chevron-right me-1"></i> Lost Items</a></li>
                         <li><a href="{{ url_for('found_items') }}"><i class="bi bi-chevron-right me-1"></i> Found Items</a></li>
+                        {% if is_student %}
+                            <li><a href="{{ url_for('student_dashboard') }}"><i class="bi bi-chevron-right me-1"></i> My Dashboard</a></li>
+                        {% else %}
+                            <li><a href="{{ url_for('student_login') }}"><i class="bi bi-chevron-right me-1"></i> Student Login</a></li>
+                        {% endif %}
                         <li><a href="{{ url_for('admin_dashboard') }}"><i class="bi bi-chevron-right me-1"></i> Admin Portal</a></li>
                     </ul>
                 </div>

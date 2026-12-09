@@ -26,6 +26,7 @@
         <div class="col-lg-8">
             <div class="form-card">
                 <form action="{{ url_for('report_lost') }}" method="POST" enctype="multipart/form-data" novalidate>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="row g-3">
                         <!-- Item Title -->
                         <div class="col-12">
@@ -99,7 +100,7 @@
                             <label for="contact_name" class="form-label">
                                 Your Full Name <span class="text-danger">*</span>
                             </label>
-                            <input type="text" class="form-control" id="contact_name" name="contact_name" required value="{{ form_data.get('contact_name', '') }}" placeholder="e.g. Rahul Sharma">
+                            <input type="text" class="form-control" id="contact_name" name="contact_name" required value="{{ form_data.get('contact_name') or student_name or '' }}" placeholder="e.g. Rahul Sharma">
                         </div>
 
                         <!-- College Email -->
@@ -107,7 +108,7 @@
                             <label for="contact_email" class="form-label">
                                 College / Official Email <span class="text-danger">*</span>
                             </label>
-                            <input type="email" class="form-control" id="contact_email" name="contact_email" required value="{{ form_data.get('contact_email', '') }}" placeholder="e.g. student@college.edu">
+                            <input type="email" class="form-control" id="contact_email" name="contact_email" required value="{{ form_data.get('contact_email') or student_email or '' }}" placeholder="e.g. student@college.edu">
                         </div>
 
                         <!-- Contact Phone -->

@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+
+{% block title %}Edit My Report #{{ item.id }} | Campus Lost & Found{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="mb-4">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb small mb-1">
+                <li class="breadcrumb-item"><a href="{{ url_for('home') }}" class="text-decoration-none">Home</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('student_dashboard') }}" class="text-decoration-none">My Dashboard</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Edit Report #{{ item.id }}</li>
+            </ol>
+        </nav>
+        <h2 class="fw-bold text-dark mb-1">
+            <i class="bi bi-pencil-square text-primary me-2"></i> Edit {{ item.type|capitalize }} Item Report
+        </h2>
+        <p class="text-muted mb-0">
+            Update details for your report #{{ item.id }}. Only you or a campus administrator can edit this listing.
+        </p>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="form-card">
+                <form action="{{ url_for('student_edit_report', item_id=item.id) }}" method="POST" enctype="multipart/form-data" novalidate>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label for="title" class="form-label">Item Title / Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="title" name="title" required value="{{ form_data.get('title', '') }}">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="category" class="form-label">Category <span class="text-danger">*</span></label>
+                            <select class="form-select" id="category" name="category" required>
+                                <option value="" disabled>Select category...</option>
+                                {% for cat in all_categories %}
+                                    <option value="{{ cat }}" {% if form_data.get('category') == cat %}selected{% endif %}>{{ cat }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="date_event" class="form-label">
+                                {% if item.type == 'lost' %}Date Lost{% else %}Date Found{% endif %} <span class="text-danger">*</span>
+                            </label>
+                            <input type="date" class="form-control" id="date_event" name="date_event" required value="{{ form_data.get('date_event', '') }}">
+                        </div>
+
+                        <div class="col-12">
+                            <label for="location" class="form-label">Campus Location <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="location" name="location" required value="{{ form_data.get('location', '') }}">
+                        </div>
+
+                        <div class="col-12">
+                            <label for="description" class="form-label">Description <span class="text-danger">*</span></label>
+                            <textarea class="form-control" id="description" name="description" rows="4" required>{{ form_data.get('description', '') }}</textarea>
+                        </div>
+
+                        {% if item.type == 'found' %}
+                        <div class="col-12">
+                            <label for="item_custody" class="form-label">Current Custody / Location of Item <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="item_custody" name="item_custody" required value="{{ form_data.get('item_custody', '') }}">
+                        </div>
+
+                        <div class="col-12">
+                            <label for="verification_question" class="form-label">Ownership Verification Question (Optional)</label>
+                            <input type="text" class="form-control" id="verification_question" name="verification_question" value="{{ form_data.get('verification_question', '') or '' }}">
+                        </div>
+                        {% endif %}
+
+                        <div class="col-12">
+                            <label for="itemImageInput" class="form-label">Replace Photo (Optional)</label>
+                            <input class="form-control" type="file" id="itemImageInput" name="image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                            <div class="form-text">Leave empty to keep your current photo. Allowed: JPG, JPEG, PNG, WEBP (Max 5MB).</div>
+
+                            {% if item.image_filename %}
+                            <div class="mt-2 small text-muted">Current image: <code>{{ item.image_filename }}</code></div>
+                            {% endif %}
+
+                            <div class="image-preview-container position-relative mt-2" id="imagePreviewContainer" style="display: none;">
+                                <img id="imagePreview" src="#" alt="Selected Image Preview">
+                            </div>
+                        </div>
+
+                        <div class="col-12 mt-4 pt-3 border-top">
+                            <h5 class="fw-bold text-dark mb-3">
+                                <i class="bi bi-person-lines-fill text-primary me-2"></i> Contact Information
+                            </h5>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="contact_name" class="form-label">Your Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="contact_name" name="contact_name" required value="{{ form_data.get('contact_name', '') }}">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="contact_email" class="form-label">Email Address <span class="text-danger">*</span></label>
+                            <input type="email" class="form-control" id="contact_email" name="contact_email" required value="{{ form_data.get('contact_email', '') }}">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="contact_phone" class="form-label">Phone Number</label>
+                            <input type="tel" class="form-control" id="contact_phone" name="contact_phone" value="{{ form_data.get('contact_phone', '') or '' }}">
+                        </div>
+
+                        <div class="col-12 mt-4 d-flex flex-column flex-sm-row gap-2">
+                            <button type="submit" class="btn btn-primary-custom px-4 py-2">
+                                <i class="bi bi-save me-1"></i> Save Changes
+                            </button>
+                            <a href="{{ url_for('student_dashboard') }}" class="btn btn-outline-secondary px-4 py-2 text-center">
+                                Cancel
+                            </a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

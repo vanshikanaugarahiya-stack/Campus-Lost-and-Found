@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block title %}Student Login | Campus Lost & Found{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-md-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-sm-10 col-md-8 col-lg-5">
+            <div class="form-card shadow-sm">
+                <div class="text-center mb-4">
+                    <span class="mx-auto mb-3 d-inline-flex align-items-center justify-content-center" style="width: 54px; height: 54px; font-size: 1.5rem; background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff; border-radius: 14px;">
+                        <i class="bi bi-mortarboard-fill"></i>
+                    </span>
+                    <h3 class="fw-bold text-dark mb-1">Student Sign In</h3>
+                    <p class="small text-muted mb-0">
+                        Log in to view your submitted lost &amp; found reports, check AI Smart Matches, and manage your listings.
+                    </p>
+                </div>
+
+                <form action="{{ url_for('student_login') }}" method="POST" novalidate>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ next_url or '' }}">
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label">College Email <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white text-muted"><i class="bi bi-envelope"></i></span>
+                            <input type="email" class="form-control" id="email" name="email" required autofocus autocomplete="email" value="{{ email or '' }}" placeholder="Enter your registered email">
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="password" class="form-label">Password <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white text-muted"><i class="bi bi-key"></i></span>
+                            <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password" placeholder="Enter your password">
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary-custom py-2">
+                            <i class="bi bi-box-arrow-in-right me-1"></i> Log In to My Dashboard
+                        </button>
+                        <a href="{{ url_for('home') }}" class="btn btn-outline-secondary rounded-pill py-2">
+                            Back to Home
+                        </a>
+                    </div>
+                </form>
+
+                <hr class="my-4">
+
+                <div class="text-center small text-muted">
+                    New to Campus Lost &amp; Found?
+                    <a href="{{ url_for('student_signup') }}" class="fw-semibold text-decoration-none">Create a student account</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

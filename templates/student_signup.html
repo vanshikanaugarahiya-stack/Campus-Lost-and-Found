@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+
+{% block title %}Student Sign Up | Campus Lost & Found{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-md-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-sm-10 col-md-8 col-lg-5">
+            <div class="form-card shadow-sm">
+                <div class="text-center mb-4">
+                    <span class="mx-auto mb-3 d-inline-flex align-items-center justify-content-center" style="width: 54px; height: 54px; font-size: 1.5rem; background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff; border-radius: 14px;">
+                        <i class="bi bi-person-plus-fill"></i>
+                    </span>
+                    <h3 class="fw-bold text-dark mb-1">Create Student Account</h3>
+                    <p class="small text-muted mb-0">
+                        Sign up to submit lost or found reports and track their recovery status from your personal dashboard.
+                    </p>
+                </div>
+
+                <form action="{{ url_for('student_signup') }}" method="POST" novalidate>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Full Name <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white text-muted"><i class="bi bi-person"></i></span>
+                            <input type="text" class="form-control" id="name" name="name" required autocomplete="name" value="{{ form_data.get('name', '') }}" placeholder="e.g. Ananya Verma">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label">College Email <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white text-muted"><i class="bi bi-envelope"></i></span>
+                            <input type="email" class="form-control" id="email" name="email" required autocomplete="email" value="{{ form_data.get('email', '') }}" placeholder="e.g. ananya@college.edu">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Password <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white text-muted"><i class="bi bi-lock"></i></span>
+                            <input type="password" class="form-control" id="password" name="password" required minlength="6" autocomplete="new-password" placeholder="At least 6 characters">
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="confirm_password" class="form-label">Confirm Password <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white text-muted"><i class="bi bi-lock-fill"></i></span>
+                            <input type="password" class="form-control" id="confirm_password" name="confirm_password" required minlength="6" autocomplete="new-password" placeholder="Re-enter your password">
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary-custom py-2">
+                            <i class="bi bi-check-circle me-1"></i> Create Student Account
+                        </button>
+                    </div>
+                </form>
+
+                <hr class="my-4">
+
+                <div class="text-center small text-muted">
+                    Already have a student account?
+                    <a href="{{ url_for('student_login') }}" class="fw-semibold text-decoration-none">Log in here</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

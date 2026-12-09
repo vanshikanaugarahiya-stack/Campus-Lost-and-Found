@@ -28,7 +28,7 @@ from flask import (
     make_response,
     session
 )
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
 # Import database initialization and helper functions
@@ -173,14 +173,117 @@ def admin_required(view_func):
     return wrapper
 
 
+def student_required(view_func):
+    """Decorator to protect student-only routes using authenticated student session."""
+    @wraps(view_func)
+    def wrapper(*args, **kwargs):
+        student_id = session.get('student_id')
+        if not student_id:
+            flash('Please log in with your student account to continue.', 'warning')
+            next_target = request.full_path.rstrip('?') if request.method == 'GET' else url_for('student_dashboard')
+            return redirect(url_for('student_login', next=next_target))
+
+        conn = get_db_connection()
+        student = conn.execute("SELECT id, name, email FROM students WHERE id = ?", (student_id,)).fetchone()
+        conn.close()
+        if not student:
+            session.pop('student_id', None)
+            session.pop('student_name', None)
+            session.pop('student_email', None)
+            flash('Your student session is no longer valid. Please log in again.', 'warning')
+            return redirect(url_for('student_login'))
+
+        return view_func(*args, **kwargs)
+    return wrapper
+
+
+def report_access_required(view_func):
+    """Require either a logged-in student or a logged-in admin to submit new reports."""
+    @wraps(view_func)
+    def wrapper(*args, **kwargs):
+        if not session.get('student_id') and not session.get('is_admin'):
+            flash('Please log in or sign up as a student to submit a report.', 'warning')
+            next_target = request.full_path.rstrip('?') if request.method == 'GET' else url_for('home')
+            return redirect(url_for('student_login', next=next_target))
+        return view_func(*args, **kwargs)
+    return wrapper
+
+
+def validate_item_form(form, item_type='lost', image_file=None):
+    """Shared validation helper for lost/found item submission and editing."""
+    title = form.get('title', '').strip()
+    category = form.get('category', '').strip()
+    location = form.get('location', '').strip()
+    date_event = form.get('date_event', '').strip()
+    description = form.get('description', '').strip()
+    contact_name = form.get('contact_name', '').strip()
+    contact_email = form.get('contact_email', '').strip()
+    contact_phone = form.get('contact_phone', '').strip()
+    item_custody = form.get('item_custody', '').strip() if item_type == 'found' else None
+    verification_question = form.get('verification_question', '').strip() if item_type == 'found' else None
+
+    errors = []
+    if not title:
+        errors.append('Item Title is required.')
+    elif len(title) < 2:
+        errors.append('Item Title must be at least 2 characters long.')
+
+    if not category or category not in CATEGORIES:
+        errors.append('Please select a valid item category from the list.')
+
+    if not date_event:
+        errors.append('Date is required.')
+    elif not is_valid_date(date_event):
+        errors.append('Please provide a valid date in YYYY-MM-DD format.')
+
+    if not location:
+        errors.append('Campus location is required.')
+
+    if not description:
+        errors.append('Item description is required.')
+
+    if item_type == 'found' and not item_custody:
+        errors.append('Current custody / whereabouts of the item is required (e.g. Kept with Finder, Deposited at Security).')
+
+    if not contact_name:
+        errors.append('Contact name is required.')
+
+    if not contact_email:
+        errors.append('Contact email is required.')
+    elif not is_valid_email(contact_email):
+        errors.append('Please enter a valid email address (e.g. student@college.edu).')
+
+    has_image = bool(image_file and image_file.filename != '')
+    if has_image and not allowed_file(image_file.filename):
+        errors.append('Invalid image format. Allowed formats are: JPG, JPEG, PNG, WEBP.')
+
+    cleaned = {
+        'title': title,
+        'category': category,
+        'location': location,
+        'date_event': date_event,
+        'description': description,
+        'contact_name': contact_name,
+        'contact_email': contact_email,
+        'contact_phone': contact_phone,
+        'item_custody': item_custody,
+        'verification_question': verification_question,
+        'has_image': has_image,
+    }
+    return cleaned, errors
+
+
 @app.context_processor
 def inject_global_data():
-    """Inject common variables (categories, current year, CSRF token, auth flag) into all templates."""
+    """Inject common variables (categories, current year, CSRF token, auth flags) into all templates."""
     return {
         'all_categories': CATEGORIES,
         'current_year': datetime.now().year,
         'csrf_token': get_csrf_token,
-        'is_admin': bool(session.get('is_admin'))
+        'is_admin': bool(session.get('is_admin')),
+        'is_student': bool(session.get('student_id')),
+        'student_name': session.get('student_name', ''),
+        'student_email': session.get('student_email', '')
     }
 
 
@@ -314,56 +417,19 @@ def found_items():
 # ROUTE 4: Report Lost Item
 # ============================================================================
 @app.route('/report-lost', methods=['GET', 'POST'])
+@report_access_required
 def report_lost():
     """
     Form to report a misplaced or lost item on campus.
     Validates all inputs, saves image to uploads/, and records entry in SQLite.
     """
     if request.method == 'POST':
-        # Retrieve and sanitize input fields
-        title = request.form.get('title', '').strip()
-        category = request.form.get('category', '').strip()
-        location = request.form.get('location', '').strip()
-        date_event = request.form.get('date_event', '').strip()
-        description = request.form.get('description', '').strip()
-        contact_name = request.form.get('contact_name', '').strip()
-        contact_email = request.form.get('contact_email', '').strip()
-        contact_phone = request.form.get('contact_phone', '').strip()
+        if not validate_csrf_token():
+            flash('Security validation failed (invalid CSRF token). Please try again.', 'danger')
+            return render_template('report_lost.html', form_data=request.form), 403
 
-        # Comprehensive server-side validation
-        errors = []
-        if not title:
-            errors.append('Item Title is required.')
-        elif len(title) < 2:
-            errors.append('Item Title must be at least 2 characters long.')
-
-        if not category or category not in CATEGORIES:
-            errors.append('Please select a valid item category from the list.')
-
-        if not date_event:
-            errors.append('Date lost is required.')
-        elif not is_valid_date(date_event):
-            errors.append('Please provide a valid date in YYYY-MM-DD format.')
-
-        if not location:
-            errors.append('Campus location where the item was lost is required.')
-
-        if not description:
-            errors.append('Detailed item description is required.')
-
-        if not contact_name:
-            errors.append('Your name is required.')
-
-        if not contact_email:
-            errors.append('Contact email is required.')
-        elif not is_valid_email(contact_email):
-            errors.append('Please enter a valid email address (e.g. student@college.edu).')
-
-        # Check optional uploaded image
         image_file = request.files.get('image')
-        has_image = image_file and image_file.filename != ''
-        if has_image and not allowed_file(image_file.filename):
-            errors.append('Invalid image format. Allowed formats are: JPG, JPEG, PNG, WEBP.')
+        cleaned, errors = validate_item_form(request.form, item_type='lost', image_file=image_file)
 
         # If validation failed, display clear error messages and retain entered values
         if errors:
@@ -373,13 +439,16 @@ def report_lost():
 
         # Process and save safe image upload
         image_filename = None
-        if has_image:
+        if cleaned['has_image']:
             original_filename = secure_filename(image_file.filename)
             ext = original_filename.rsplit('.', 1)[1].lower() if '.' in original_filename else 'jpg'
             timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
             unique_id = uuid.uuid4().hex[:6]
             image_filename = f"lost_{timestamp}_{unique_id}.{ext}"
             image_file.save(os.path.join(app.config['UPLOAD_FOLDER'], image_filename))
+
+        # Associate report with logged-in student (None if submitted by admin without student session)
+        student_id = session.get('student_id')
 
         # Insert record into database using parameterized query
         conn = get_db_connection()
@@ -389,13 +458,14 @@ def report_lost():
             INSERT INTO items (
                 type, title, category, location, date_event, description,
                 image_filename, contact_name, contact_email, contact_phone,
-                item_custody, verification_question, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                item_custody, verification_question, status, student_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                'lost', title, category, location, date_event, description,
-                image_filename, contact_name, contact_email, contact_phone,
-                None, None, 'Active'
+                'lost', cleaned['title'], cleaned['category'], cleaned['location'],
+                cleaned['date_event'], cleaned['description'], image_filename,
+                cleaned['contact_name'], cleaned['contact_email'], cleaned['contact_phone'],
+                None, None, 'Active', student_id
             )
         )
         new_item_id = cursor.lastrowid
@@ -408,11 +478,11 @@ def report_lost():
         new_lost_dict = {
             'id': new_item_id,
             'type': 'lost',
-            'title': title,
-            'category': category,
-            'location': location,
-            'date_event': date_event,
-            'description': description
+            'title': cleaned['title'],
+            'category': cleaned['category'],
+            'location': cleaned['location'],
+            'date_event': cleaned['date_event'],
+            'description': cleaned['description']
         }
         initial_matches = find_matches_for_lost_item(new_lost_dict, active_found_items, threshold=50, top_k=3)
 
@@ -437,60 +507,19 @@ def report_lost():
 # ROUTE 5: Report Found Item
 # ============================================================================
 @app.route('/report-found', methods=['GET', 'POST'])
+@report_access_required
 def report_found():
     """
     Form to report an item found on campus.
     Captures custody info and an ownership verification question to protect claimants.
     """
     if request.method == 'POST':
-        title = request.form.get('title', '').strip()
-        category = request.form.get('category', '').strip()
-        location = request.form.get('location', '').strip()
-        date_event = request.form.get('date_event', '').strip()
-        description = request.form.get('description', '').strip()
-        item_custody = request.form.get('item_custody', '').strip()
-        verification_question = request.form.get('verification_question', '').strip()
-        contact_name = request.form.get('contact_name', '').strip()
-        contact_email = request.form.get('contact_email', '').strip()
-        contact_phone = request.form.get('contact_phone', '').strip()
+        if not validate_csrf_token():
+            flash('Security validation failed (invalid CSRF token). Please try again.', 'danger')
+            return render_template('report_found.html', form_data=request.form), 403
 
-        # Comprehensive server-side validation
-        errors = []
-        if not title:
-            errors.append('Item Title / Name is required.')
-        elif len(title) < 2:
-            errors.append('Item Title must be at least 2 characters long.')
-
-        if not category or category not in CATEGORIES:
-            errors.append('Please select a valid item category from the list.')
-
-        if not date_event:
-            errors.append('Date found is required.')
-        elif not is_valid_date(date_event):
-            errors.append('Please provide a valid date in YYYY-MM-DD format.')
-
-        if not location:
-            errors.append('Campus location where the item was found is required.')
-
-        if not description:
-            errors.append('Item description is required.')
-
-        if not item_custody:
-            errors.append('Current custody / whereabouts of the item is required (e.g. Kept with Finder, Deposited at Security).')
-
-        if not contact_name:
-            errors.append('Finder name is required.')
-
-        if not contact_email:
-            errors.append('Contact email is required.')
-        elif not is_valid_email(contact_email):
-            errors.append('Please enter a valid email address (e.g. finder@college.edu).')
-
-        # Check optional uploaded image
         image_file = request.files.get('image')
-        has_image = image_file and image_file.filename != ''
-        if has_image and not allowed_file(image_file.filename):
-            errors.append('Invalid image format. Allowed formats are: JPG, JPEG, PNG, WEBP.')
+        cleaned, errors = validate_item_form(request.form, item_type='found', image_file=image_file)
 
         # If validation failed, display clear error messages and retain entered values
         if errors:
@@ -500,13 +529,16 @@ def report_found():
 
         # Process and save safe image upload
         image_filename = None
-        if has_image:
+        if cleaned['has_image']:
             original_filename = secure_filename(image_file.filename)
             ext = original_filename.rsplit('.', 1)[1].lower() if '.' in original_filename else 'jpg'
             timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
             unique_id = uuid.uuid4().hex[:6]
             image_filename = f"found_{timestamp}_{unique_id}.{ext}"
             image_file.save(os.path.join(app.config['UPLOAD_FOLDER'], image_filename))
+
+        # Associate report with logged-in student (None if submitted by admin without student session)
+        student_id = session.get('student_id')
 
         # Insert record into database using parameterized query
         conn = get_db_connection()
@@ -516,13 +548,14 @@ def report_found():
             INSERT INTO items (
                 type, title, category, location, date_event, description,
                 image_filename, contact_name, contact_email, contact_phone,
-                item_custody, verification_question, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                item_custody, verification_question, status, student_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                'found', title, category, location, date_event, description,
-                image_filename, contact_name, contact_email, contact_phone,
-                item_custody, verification_question, 'Active'
+                'found', cleaned['title'], cleaned['category'], cleaned['location'],
+                cleaned['date_event'], cleaned['description'], image_filename,
+                cleaned['contact_name'], cleaned['contact_email'], cleaned['contact_phone'],
+                cleaned['item_custody'], cleaned['verification_question'], 'Active', student_id
             )
         )
         new_item_id = cursor.lastrowid
@@ -586,6 +619,358 @@ def item_detail(item_id):
 
 
 # ============================================================================
+# STUDENT AUTHENTICATION & DASHBOARD ROUTES (Signup / Login / Dashboard)
+# ============================================================================
+@app.route('/student/signup', methods=['GET', 'POST'])
+def student_signup():
+    """Register a new student account with hashed password stored in SQLite."""
+    if session.get('student_id'):
+        return redirect(url_for('student_dashboard'))
+
+    if request.method == 'POST':
+        if not validate_csrf_token():
+            flash('Security validation failed (invalid CSRF token). Please try again.', 'danger')
+            return render_template('student_signup.html', form_data=request.form), 403
+
+        name = request.form.get('name', '').strip()
+        email = request.form.get('email', '').strip().lower()
+        password = request.form.get('password', '')
+        confirm_password = request.form.get('confirm_password', '')
+
+        errors = []
+        if not name:
+            errors.append('Full name is required.')
+        elif len(name) < 2:
+            errors.append('Name must be at least 2 characters long.')
+
+        if not email:
+            errors.append('College email address is required.')
+        elif not is_valid_email(email):
+            errors.append('Please enter a valid email address (e.g. student@college.edu).')
+
+        if not password:
+            errors.append('Password is required.')
+        elif len(password) < 6:
+            errors.append('Password must be at least 6 characters long.')
+
+        if not confirm_password:
+            errors.append('Please confirm your password.')
+        elif password != confirm_password:
+            errors.append('Passwords do not match.')
+
+        conn = get_db_connection()
+        if not errors:
+            existing = conn.execute("SELECT id FROM students WHERE email = ?", (email,)).fetchone()
+            if existing:
+                errors.append('An account with this email already exists. Please log in instead.')
+
+        if errors:
+            conn.close()
+            for err in errors:
+                flash(err, 'danger')
+            return render_template('student_signup.html', form_data=request.form), 400
+
+        password_hash = generate_password_hash(password)
+        conn.execute(
+            "INSERT INTO students (name, email, password_hash) VALUES (?, ?, ?)",
+            (name, email, password_hash)
+        )
+        conn.commit()
+        conn.close()
+
+        flash('Student account created successfully! Please log in with your email and password.', 'success')
+        return redirect(url_for('student_login'))
+
+    return render_template('student_signup.html', form_data={})
+
+
+@app.route('/student/login', methods=['GET', 'POST'])
+def student_login():
+    """Authenticate an existing student against the SQLite students table."""
+    if session.get('student_id'):
+        return redirect(url_for('student_dashboard'))
+
+    next_url = request.args.get('next', '') or request.form.get('next', '')
+
+    if request.method == 'POST':
+        if not validate_csrf_token():
+            flash('Security validation failed (invalid CSRF token). Please try again.', 'danger')
+            return render_template('student_login.html', next_url=next_url), 403
+
+        email = request.form.get('email', '').strip().lower()
+        password = request.form.get('password', '')
+
+        if not email or not password:
+            flash('Please enter both your email address and password.', 'danger')
+            return render_template('student_login.html', next_url=next_url, email=email), 400
+
+        conn = get_db_connection()
+        student = conn.execute("SELECT * FROM students WHERE email = ?", (email,)).fetchone()
+        conn.close()
+
+        if not student or not check_password_hash(student['password_hash'], password):
+            flash('Invalid student email or password.', 'danger')
+            return render_template('student_login.html', next_url=next_url, email=email), 401
+
+        # Set student session keys independently of admin session
+        session['student_id'] = student['id']
+        session['student_name'] = student['name']
+        session['student_email'] = student['email']
+        session['_csrf_token'] = secrets.token_hex(32)
+
+        flash(f"Welcome back, {student['name']}!", 'success')
+        if is_safe_redirect_url(next_url):
+            return redirect(next_url)
+        return redirect(url_for('student_dashboard'))
+
+    return render_template('student_login.html', next_url=next_url)
+
+
+@app.route('/student/logout', methods=['POST'])
+@student_required
+def student_logout():
+    """Sign out of the current student session without affecting admin session."""
+    if not validate_csrf_token():
+        flash('Invalid security token.', 'danger')
+        return redirect(url_for('student_dashboard'))
+
+    session.pop('student_id', None)
+    session.pop('student_name', None)
+    session.pop('student_email', None)
+    session['_csrf_token'] = secrets.token_hex(32)
+    flash('You have been logged out of your student account.', 'info')
+    return redirect(url_for('home'))
+
+
+@app.route('/student/dashboard')
+@student_required
+def student_dashboard():
+    """
+    Student-only dashboard displaying ONLY the logged-in student's
+    submitted lost and found reports, their status, and dynamic
+    AI Smart Matches for the student's active lost items.
+    """
+    student_id = session['student_id']
+    type_filter = request.args.get('type', 'all')
+    status_filter = request.args.get('status', 'all')
+
+    conn = get_db_connection()
+
+    # Fetch all reports belonging ONLY to the logged-in student in one query
+    all_student_rows = conn.execute(
+        "SELECT * FROM items WHERE student_id = ? ORDER BY id DESC",
+        (student_id,)
+    ).fetchall()
+
+    # Compute personal metrics and extract active lost reports in Python
+    total_reports = len(all_student_rows)
+    active_lost = sum(1 for r in all_student_rows if r['type'] == 'lost' and r['status'] == 'Active')
+    active_found = sum(1 for r in all_student_rows if r['type'] == 'found' and r['status'] == 'Active')
+    resolved_reports = sum(1 for r in all_student_rows if r['status'] in ('Claimed', 'Resolved'))
+
+    # Apply requested UI filters for the student's reports table
+    my_items = [
+        r for r in all_student_rows
+        if (type_filter not in {'lost', 'found'} or r['type'] == type_filter)
+        and (status_filter not in ALLOWED_ITEM_STATUSES or r['status'] == status_filter)
+    ]
+
+    # Dynamically find potential matches for the student's active lost items
+    student_active_lost = [
+        dict(r) for r in all_student_rows
+        if r['type'] == 'lost' and r['status'] == 'Active'
+    ]
+
+    potential_matches = []
+    if student_active_lost:
+        # Only match against active found reports submitted by registered students
+        active_found_rows = conn.execute(
+            "SELECT * FROM items WHERE type = 'found' AND status = 'Active' AND student_id IS NOT NULL ORDER BY id DESC"
+        ).fetchall()
+        active_found_items = [dict(r) for r in active_found_rows]
+
+        # Deduplicate by found_item_id, keeping the highest-scoring match
+        best_by_found_id = {}
+        for lost_item in student_active_lost:
+            matches = find_matches_for_lost_item(
+                lost_item,
+                active_found_items,
+                threshold=50,
+                top_k=5
+            )
+            for m in matches:
+                found_item = m['found_item']
+                found_id = found_item['id']
+                existing = best_by_found_id.get(found_id)
+                if existing is None or m['score'] > existing['score']:
+                    # Only include safe preview fields (no finder contact details)
+                    best_by_found_id[found_id] = {
+                        'lost_item_id': lost_item['id'],
+                        'lost_item_title': lost_item['title'],
+                        'found_item_id': found_id,
+                        'found_item_title': found_item['title'],
+                        'found_item_category': found_item['category'],
+                        'found_item_location': found_item['location'],
+                        'found_item_image': found_item['image_filename'],
+                        'score': m['score'],
+                        'match_label': m['match_label'],
+                        'badge_color': m['badge_color'],
+                        'factors': m['factors'],
+                    }
+
+        potential_matches = sorted(
+            best_by_found_id.values(),
+            key=lambda x: (x['score'], x['found_item_id']),
+            reverse=True
+        )
+
+    conn.close()
+
+    metrics = {
+        'total': total_reports,
+        'active_lost': active_lost,
+        'active_found': active_found,
+        'resolved': resolved_reports
+    }
+
+    return render_template(
+        'student_dashboard.html',
+        items=my_items,
+        metrics=metrics,
+        potential_matches=potential_matches,
+        current_type=type_filter,
+        current_status=status_filter
+    )
+
+
+@app.route('/student/report/<int:item_id>/edit', methods=['GET', 'POST'])
+@student_required
+def student_edit_report(item_id):
+    """Allow a student to edit ONLY their own submitted report."""
+    conn = get_db_connection()
+    item = conn.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone()
+
+    if item is None:
+        conn.close()
+        abort(404)
+
+    # Strictly prevent viewing or modifying other students' reports
+    if item['student_id'] != session['student_id']:
+        conn.close()
+        abort(403)
+
+    if request.method == 'POST':
+        if not validate_csrf_token():
+            conn.close()
+            flash('Security validation failed (invalid CSRF token).', 'danger')
+            return render_template('student_edit_report.html', item=item, form_data=request.form), 403
+
+        image_file = request.files.get('image')
+        cleaned, errors = validate_item_form(request.form, item_type=item['type'], image_file=image_file)
+
+        if errors:
+            conn.close()
+            for err in errors:
+                flash(err, 'danger')
+            return render_template('student_edit_report.html', item=item, form_data=request.form), 400
+
+        image_filename = item['image_filename']
+        if cleaned['has_image']:
+            original_filename = secure_filename(image_file.filename)
+            ext = original_filename.rsplit('.', 1)[1].lower() if '.' in original_filename else 'jpg'
+            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+            unique_id = uuid.uuid4().hex[:6]
+            image_filename = f"{item['type']}_{timestamp}_{unique_id}.{ext}"
+            image_file.save(os.path.join(app.config['UPLOAD_FOLDER'], image_filename))
+
+        conn.execute(
+            """
+            UPDATE items
+            SET title = ?, category = ?, location = ?, date_event = ?, description = ?,
+                image_filename = ?, contact_name = ?, contact_email = ?, contact_phone = ?,
+                item_custody = ?, verification_question = ?
+            WHERE id = ? AND student_id = ?
+            """,
+            (
+                cleaned['title'], cleaned['category'], cleaned['location'],
+                cleaned['date_event'], cleaned['description'], image_filename,
+                cleaned['contact_name'], cleaned['contact_email'], cleaned['contact_phone'],
+                cleaned['item_custody'], cleaned['verification_question'],
+                item_id, session['student_id']
+            )
+        )
+        conn.commit()
+        conn.close()
+        flash(f"Your report #{item_id} has been updated.", 'success')
+        return redirect(url_for('student_dashboard'))
+
+    conn.close()
+    return render_template('student_edit_report.html', item=item, form_data=dict(item))
+
+
+@app.route('/student/report/<int:item_id>/resolve', methods=['POST'])
+@student_required
+def student_resolve_report(item_id):
+    """Allow a student to mark ONLY their own report as Resolved or Active."""
+    if not validate_csrf_token():
+        flash('Security validation failed (invalid CSRF token).', 'danger')
+        return redirect(url_for('student_dashboard'))
+
+    conn = get_db_connection()
+    item = conn.execute("SELECT id, student_id FROM items WHERE id = ?", (item_id,)).fetchone()
+    if item is None:
+        conn.close()
+        abort(404)
+
+    if item['student_id'] != session['student_id']:
+        conn.close()
+        abort(403)
+
+    new_status = request.form.get('status', 'Resolved').strip()
+    if new_status not in {'Active', 'Resolved'}:
+        conn.close()
+        flash('Invalid status update.', 'danger')
+        return redirect(url_for('student_dashboard'))
+
+    conn.execute(
+        "UPDATE items SET status = ? WHERE id = ? AND student_id = ?",
+        (new_status, item_id, session['student_id'])
+    )
+    conn.commit()
+    conn.close()
+    flash(f"Report #{item_id} marked as '{new_status}'.", 'success')
+    return redirect(url_for('student_dashboard'))
+
+
+@app.route('/student/report/<int:item_id>/delete', methods=['POST'])
+@student_required
+def student_delete_report(item_id):
+    """Allow a student to delete ONLY their own report."""
+    if not validate_csrf_token():
+        flash('Security validation failed (invalid CSRF token).', 'danger')
+        return redirect(url_for('student_dashboard'))
+
+    conn = get_db_connection()
+    item = conn.execute("SELECT id, student_id FROM items WHERE id = ?", (item_id,)).fetchone()
+    if item is None:
+        conn.close()
+        abort(404)
+
+    if item['student_id'] != session['student_id']:
+        conn.close()
+        abort(403)
+
+    conn.execute(
+        "DELETE FROM items WHERE id = ? AND student_id = ?",
+        (item_id, session['student_id'])
+    )
+    conn.commit()
+    conn.close()
+    flash(f"Report #{item_id} has been deleted.", 'info')
+    return redirect(url_for('student_dashboard'))
+
+
+# ============================================================================
 # ADMIN AUTHENTICATION ROUTES (Login / Logout)
 # ============================================================================
 @app.route('/admin/login', methods=['GET', 'POST'])
@@ -609,8 +994,7 @@ def admin_login():
             flash(error_msg, 'danger')
             return render_template('admin_login.html', next_url=next_url, username=username), 401
 
-        # Rotate session state on successful login
-        session.clear()
+        # Update admin session keys without disturbing student session
         session['is_admin'] = True
         session['admin_username'] = username
         session['_csrf_token'] = secrets.token_hex(32)
@@ -778,6 +1162,12 @@ def request_entity_too_large(e):
     """Handle files exceeding max allowed upload size (5MB)."""
     flash('File size is too large! Maximum allowed upload size is 5MB.', 'danger')
     return redirect(request.url)
+
+
+@app.errorhandler(403)
+def forbidden_error(e):
+    """Custom 403 Forbidden error page."""
+    return render_template('403.html'), 403
 
 
 @app.errorhandler(404)
